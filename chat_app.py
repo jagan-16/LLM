@@ -1,7 +1,15 @@
 from google import genai
 import os 
+import json 
+from pydantic import BaseModel
 from dotenv import load_dotenv
 
+
+
+class responseStructure(BaseModel):
+    title: str
+    summary:str
+    tags:list[str]
 
 load_dotenv()
 api_key=os.getenv("API_KEY")
@@ -39,27 +47,44 @@ while True :
         stream  = client.models.generate_content_stream(
             model= "gemini-2.5-flash",
             config ={
-                "system_instruction":"""You are a technical interviewer.
-    Answer briefly and highlight only the information a candidate should know during an interview."""} ,
+                "system_instruction":"""
+                You are a technical interviewer.
+                Answer briefly and highlight only the information a candidate should know during an interview.
+                """ ,
+                "response_schema" :responseStructure ,
+                "response_mime_type":"application/json"
+                } ,
             contents=conversation
+            
         )
         
-        ai_res = ""
-        print("\nGemini: ", end="")
+        json_response = ""
+
+        print("Streaming JSON:\n")
 
         for chunk in stream:
+
             if chunk.text:
-                print(chunk.text, end="" , flush = True )
-                ai_res += chunk.text
-            
-        print()
-        
+                print(chunk.text, end="", flush=True)
+                json_response += chunk.text
+
+        print("\n")
+        print(json_response)
+
+        # Convert JSON string into Python dictionary
+        data = json.loads(json_response)
+
+        # Validate using Pydantic
+        article = responseStructure(**data)
+
+       
+       
         conversation.append(
             {
                 "role" : "model" ,
                 "parts" : [
                     {
-                        "text" : ai_res
+                        "text" : json_response
                     }
                 ]
             }
