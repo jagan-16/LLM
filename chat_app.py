@@ -45,7 +45,7 @@ while True :
     )
     try : 
         stream  = client.models.generate_content_stream(
-            model= "gemini-2.5-flash",
+            model= "gemini-3-flash-preview",
             config ={
                 "system_instruction":"""
                 You are a technical interviewer.
