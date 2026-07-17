@@ -1,7 +1,6 @@
 import os 
 import logging
 import time
-import types
 from groq import Groq
 from google import genai
 from google.genai import types
@@ -14,7 +13,9 @@ logging.basicConfig(
 )
 
 logger = logging.getLogger(__name__)
-class llmClient :
+
+load_dotenv()
+class LLMClient :
     
     
     def __init__(self , provider : str , timeout : int  = 30 , max_tries : int = 3):
@@ -22,7 +23,7 @@ class llmClient :
         self.provider = provider.lower() 
         self.timeout = timeout 
         self.max_tries = max_tries
-        load_dotenv()
+        
         
         if self.provider == "groq":
             
@@ -83,17 +84,17 @@ class llmClient :
                elif self.provider == "gemini":
                    return self.gemini_gen(prompt)
                 
-            except:    
+            except Exception as e:    
                 logger.warning(
-                    f"attempt {i} failed"
+                    f"attempt {i} failed {e}"
                 )
                 if i == self.max_tries:
                     
                     logger.exception("all tries failed")
                     raise 
                 
-                logger.info("retry in 2 seconds....")
-                time.sleep(2)
+                logger.info("retry in {2**i} seconds....")
+                time.sleep(2**i)
             
     def groq_gen(self , prompt: str ):
         

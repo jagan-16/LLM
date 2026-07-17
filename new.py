@@ -1,7 +1,7 @@
-from llm_client import llmClient 
+from llm_client import LLMClient 
 
 
-llm = llmClient(provider= "groq")
+llm = LLMClient(provider= "groq")
 
 response = llm.generate("explain jwt in simple word ")
 
