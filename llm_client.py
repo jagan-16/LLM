@@ -1,7 +1,10 @@
 import os 
 import logging
 import time
+import types
 from groq import Groq
+from google import genai
+from google.genai import types
 from dotenv import load_dotenv
 
 
@@ -14,9 +17,11 @@ logger = logging.getLogger(__name__)
 class llmClient :
     
     
-    def __init__(self , provider : str):
+    def __init__(self , provider : str , timeout : int  = 30 , max_tries : int = 3):
              
-        self.provider = provider.lower  
+        self.provider = provider.lower() 
+        self.timeout = timeout 
+        self.max_tries = max_tries
         load_dotenv()
         
         if self.provider == "groq":
@@ -34,52 +39,55 @@ class llmClient :
             
             logger.info("Creating GROQ client")
             
-            self.client = Groq(api_key= api_key , timeout= 30 )
+            self.client = Groq(api_key= api_key , timeout= self.timeout )
             
             logger.info("GROQ client created successfully")
             
         elif self.provider == "gemini":
-            logger.info("loading GROQ api")
+            logger.info("loading gemini api")
             
             
-            api_key = os.getenv("GROQ_API_KEY")
+            api_key = os.getenv("GEMINI_API_KEY")
             
-            logger.info("GROQ api loaded")
+            logger.info("Gemini api loaded")
             
             if not api_key:
-                logger.error("GROQ_API_KEY not found")
-                raise ValueError("GROQ_API_KEY not found")
+                logger.error("GEMINI_API_KEY not found")
+                raise ValueError("GEMINI_API_KEY not found")
             
-            logger.info("Creating GROQ client")
+            logger.info("Creating Gemini client")
             
-            self.client = Groq(api_key= api_key , timeout= 30 )
+            self.client = genai.Client(api_key= api_key , 
+                                       http_options=types.HttpOptions(
+                                           timeout= self.timeout * 1000
+                                       ))
             
-            logger.info("GROQ client created successfully")
+            logger.info("Gemini client created successfully")
             
         else :
-            raise ValueError (f"Unsupported provider {provider}")     
+            raise ValueError (f"Unsupported provider {self.provider}")     
          
     def generate(self , prompt : str) -> str :
             
-        max_tries = 3
+       
               
             
-        for i in range(1, max_tries + 1) : 
+        for i in range(1, self.max_tries + 1) : 
             
             
             try:
                 
                logger.info (f"attempt {i} api calling {self.provider}")
                if self.provider == "groq" :
-                   return groq_gen(prompt) 
+                   return self.groq_gen(prompt) 
                elif self.provider == "gemini":
-                   return gemini_gen(prompt)
+                   return self.gemini_gen(prompt)
                 
             except:    
                 logger.warning(
                     f"attempt {i} failed"
                 )
-                if i == max_tries:
+                if i == self.max_tries:
                     
                     logger.exception("all tries failed")
                     raise 
@@ -87,3 +95,31 @@ class llmClient :
                 logger.info("retry in 2 seconds....")
                 time.sleep(2)
             
+    def groq_gen(self , prompt: str ):
+        
+        logger.info("GROQ model is calling")
+        
+        response = self.client.chat.completions.create(
+            model = "llama-3.1-8b-instant" ,
+            messages= [
+                {
+                    "role" : "user" ,
+                    "content" : prompt
+                }
+            ]
+        )
+        
+        logger.info ("Response received successfully!")
+        
+        return response.choices[0].message.content
+        
+        
+    def gemini_gen(self , prompt : str):
+        
+        response = self.client.models.generate_content(
+                model = "gemini-3.1-flash-lite" ,
+                contents = prompt   
+                
+)
+
+        return response.text
